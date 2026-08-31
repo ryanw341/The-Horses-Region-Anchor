@@ -1,0 +1,80 @@
+/*
+ * Settings and keybinding registration for The Horse's Region Anchor.
+ */
+
+export const MODULE_ID = 'the-horses-region-anchor';
+export const FLAG_ANCHOR = 'anchor';
+export const SOCKET_NAME = `module.${MODULE_ID}`;
+
+/**
+ * Register world and client settings. Called from the init hook.
+ */
+export function registerSettings() {
+  game.settings.register(MODULE_ID, 'followElevation', {
+    name: 'Follow Token Elevation',
+    hint: 'When a token changes elevation, shift its anchored regions by the same amount. Regions with an unbounded top or bottom keep that end unbounded.',
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: false
+  });
+
+  game.settings.register(MODULE_ID, 'resyncOnLoad', {
+    name: 'Re-sync Anchors on Scene Load',
+    hint: 'When a scene is loaded, snap every anchored region to its token. This repairs drift from moves made while no GM was connected.',
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true
+  });
+
+  game.settings.register(MODULE_ID, 'releaseOnTokenDelete', {
+    name: 'Release Anchors on Token Deletion',
+    hint: 'When an anchored token is deleted, clear the anchor and leave the region in place. Disable this to delete the anchored regions along with the token.',
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true
+  });
+
+  game.settings.register(MODULE_ID, 'showNotifications', {
+    name: 'Show Anchor Notifications',
+    hint: 'Show a notification when an anchor is created, released or awaiting a region selection.',
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: true
+  });
+}
+
+/**
+ * Register the anchor and release keybindings.
+ *
+ * Both bindings sit on the same key with different modifier sets, which
+ * Foundry matches exactly, so Shift+R and Shift+Alt+R do not collide.
+ *
+ * @param {RegionAnchorManager} manager The live manager instance
+ */
+export function registerKeybindings(manager) {
+  game.keybindings.register(MODULE_ID, 'anchor-region', {
+    name: 'Anchor Region to Token',
+    hint: 'With a token selected, press once to arm; then select a region and press again to anchor it. If a token and a region are both selected, anchors them immediately.',
+    editable: [{ key: 'KeyR', modifiers: ['Shift'] }],
+    restricted: true,
+    onDown: () => {
+      manager.handleAnchorKey();
+      return true;
+    }
+  });
+
+  game.keybindings.register(MODULE_ID, 'release-region', {
+    name: 'Release Region Anchor',
+    hint: 'Release the anchor on the selected regions, or on every region anchored to the selected tokens.',
+    editable: [{ key: 'KeyR', modifiers: ['Shift', 'Alt'] }],
+    restricted: true,
+    onDown: () => {
+      manager.handleReleaseKey();
+      return true;
+    }
+  });
+}

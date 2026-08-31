@@ -1,0 +1,10 @@
+{
+  "name": "the-horses-region-anchor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Development tooling for The Horse's Region Anchor. Not shipped with the module.",
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\""
+  }
+}
