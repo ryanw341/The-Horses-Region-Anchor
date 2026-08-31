@@ -62,4 +62,6 @@ The geometry and sync logic are pure functions with no Foundry dependencies, cov
 npm test
 ```
 
+Requires Node 21 or later, since the test script passes a glob to `node --test`.
+
 Tests also run in CI before any release is packaged.

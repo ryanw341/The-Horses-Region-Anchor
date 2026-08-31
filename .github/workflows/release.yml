@@ -14,7 +14,8 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # Node 21+ is required: --test only accepts glob patterns from that version on.
+          node-version: '22'
 
       - name: Run tests
         run: node --test "tests/*.test.mjs"
