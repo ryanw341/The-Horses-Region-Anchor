@@ -66,6 +66,25 @@ export class RegionAnchorManager {
   }
 
   /**
+   * Resolve a scene's grid cell dimensions in pixels.
+   *
+   * Square grids expose a single `size`, while hex grids distinguish `sizeX`
+   * from `sizeY`. Reading all three with fallbacks keeps this correct on both
+   * without depending on which shape a given core version returns.
+   *
+   * @param {Scene} scene Scene to measure
+   * @returns {{sizeX: number, sizeY: number}} Cell dimensions in pixels
+   */
+  gridSize(scene) {
+    const grid = scene?.grid ?? {};
+    const base = grid.size ?? scene?.dimensions?.size ?? 100;
+    return {
+      sizeX: grid.sizeX ?? base,
+      sizeY: grid.sizeY ?? base
+    };
+  }
+
+  /**
    * Read the anchor flag from a region document.
    * @param {RegionDocument} regionDoc Region to inspect
    * @returns {?Object} The anchor data, or null if the region is not anchored
@@ -187,9 +206,10 @@ export class RegionAnchorManager {
     const valid = regionDocs.filter(r => r.parent?.id === scene.id);
     if (!valid.length) return this.notify('The region and token must be on the same scene.', 'warn');
 
+    const grid = this.gridSize(scene);
     const anchor = {
       tokenId: tokenDoc.id,
-      origin: tokenCenter(tokenDoc, scene.grid.sizeX, scene.grid.sizeY),
+      origin: tokenCenter(tokenDoc, grid.sizeX, grid.sizeY),
       elevation: tokenDoc.elevation ?? 0
     };
 
@@ -241,8 +261,8 @@ export class RegionAnchorManager {
     const anchor = this.getAnchor(regionDoc);
     if (!anchor) return null;
 
-    const scene = regionDoc.parent;
-    const center = tokenCenter(tokenDoc, scene.grid.sizeX, scene.grid.sizeY);
+    const grid = this.gridSize(regionDoc.parent);
+    const center = tokenCenter(tokenDoc, grid.sizeX, grid.sizeY);
     const dx = center.x - (anchor.origin?.x ?? center.x);
     const dy = center.y - (anchor.origin?.y ?? center.y);
     const dz = (tokenDoc.elevation ?? 0) - (anchor.elevation ?? 0);

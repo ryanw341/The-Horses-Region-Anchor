@@ -167,3 +167,19 @@ test('translates a multi-shape region as one rigid body', () => {
   assert.equal(update.shapes[2].x, 250);
   assert.equal(update.shapes[2].hole, true, 'holes travel with the region');
 });
+
+test('falls back to a square grid size when sizeX/sizeY are absent', () => {
+  const manager = new RegionAnchorManager();
+  assert.deepEqual(manager.gridSize({ grid: { size: 150 } }), { sizeX: 150, sizeY: 150 });
+});
+
+test('prefers distinct hex grid dimensions when present', () => {
+  const manager = new RegionAnchorManager();
+  assert.deepEqual(manager.gridSize({ grid: { size: 100, sizeX: 100, sizeY: 86 } }), { sizeX: 100, sizeY: 86 });
+});
+
+test('falls back to scene dimensions, then to 100, for grid size', () => {
+  const manager = new RegionAnchorManager();
+  assert.deepEqual(manager.gridSize({ dimensions: { size: 70 } }), { sizeX: 70, sizeY: 70 });
+  assert.deepEqual(manager.gridSize(undefined), { sizeX: 100, sizeY: 100 });
+});
