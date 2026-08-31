@@ -85,6 +85,33 @@ export class RegionAnchorManager {
   }
 
   /**
+   * Resolve the position a token is moving to.
+   *
+   * The token document is not reliably settled when the updateToken hook fires
+   * — it can still report the position the token held before the move — so the
+   * update payload wins wherever it carries a value. Reading the document
+   * instead produced a region that trailed one move behind forever: the first
+   * move measured a delta of zero, and every move after that applied the
+   * previous move's delta.
+   *
+   * Falling back to the document covers the callers that have no payload, such
+   * as the scene-load re-sync, where the document has long since settled.
+   *
+   * @param {TokenDocument} tokenDoc Token that moved
+   * @param {Object} [change] The update payload, when there is one
+   * @returns {{x: number, y: number, width: number, height: number, elevation: number}} Destination
+   */
+  tokenPosition(tokenDoc, change = {}) {
+    return {
+      x: change.x ?? tokenDoc.x,
+      y: change.y ?? tokenDoc.y,
+      width: change.width ?? tokenDoc.width,
+      height: change.height ?? tokenDoc.height,
+      elevation: change.elevation ?? tokenDoc.elevation ?? 0
+    };
+  }
+
+  /**
    * Read the anchor flag from a region document.
    * @param {RegionDocument} regionDoc Region to inspect
    * @returns {?Object} The anchor data, or null if the region is not anchored
@@ -255,17 +282,19 @@ export class RegionAnchorManager {
    * Build the update needed to bring one region back in line with its token.
    * @param {RegionDocument} regionDoc Anchored region
    * @param {TokenDocument} tokenDoc Token it follows
+   * @param {Object} [position] Destination, defaulting to the token's current position
    * @returns {?Object} An embedded-document update, or null if nothing moved
    */
-  buildSyncUpdate(regionDoc, tokenDoc) {
+  buildSyncUpdate(regionDoc, tokenDoc, position) {
     const anchor = this.getAnchor(regionDoc);
     if (!anchor) return null;
 
+    const target = position ?? this.tokenPosition(tokenDoc);
     const grid = this.gridSize(regionDoc.parent);
-    const center = tokenCenter(tokenDoc, grid.sizeX, grid.sizeY);
+    const center = tokenCenter(target, grid.sizeX, grid.sizeY);
     const dx = center.x - (anchor.origin?.x ?? center.x);
     const dy = center.y - (anchor.origin?.y ?? center.y);
-    const dz = (tokenDoc.elevation ?? 0) - (anchor.elevation ?? 0);
+    const dz = (target.elevation ?? 0) - (anchor.elevation ?? 0);
     if (!isSignificantDelta(dx, dy, dz)) return null;
 
     const update = {
@@ -274,7 +303,7 @@ export class RegionAnchorManager {
       [`flags.${MODULE_ID}.${FLAG_ANCHOR}`]: {
         tokenId: anchor.tokenId,
         origin: center,
-        elevation: tokenDoc.elevation ?? 0
+        elevation: target.elevation ?? 0
       }
     };
 
@@ -291,14 +320,16 @@ export class RegionAnchorManager {
    * Bring every region anchored to a token back in line with it. Only the
    * primary GM writes; other clients route through requestSync().
    * @param {TokenDocument} tokenDoc Token that moved
+   * @param {Object} [position] Destination, defaulting to the token's current position
    */
-  async syncToken(tokenDoc) {
+  async syncToken(tokenDoc, position) {
     if (!this.isPrimaryGM) return;
     const regions = this.regionsAnchoredTo(tokenDoc);
     if (!regions.length) return;
 
+    const target = position ?? this.tokenPosition(tokenDoc);
     const updates = regions
-      .map(region => this.buildSyncUpdate(region, tokenDoc))
+      .map(region => this.buildSyncUpdate(region, tokenDoc, target))
       .filter(Boolean);
     if (!updates.length) return;
 
@@ -308,18 +339,23 @@ export class RegionAnchorManager {
   /**
    * Ask the primary GM to sync a token's anchored regions.
    *
-   * Only the token id travels over the socket — the GM recomputes the delta
-   * from its own copy of the documents, so a client cannot dictate where a
-   * region ends up.
+   * The destination travels with the request because the GM's copy of the token
+   * document is no fresher than the mover's — re-reading it there would trail a
+   * move behind in exactly the same way. The GM only honours a destination sent
+   * by a user who already owns the token, so this grants no reach that dragging
+   * the token would not.
    *
    * @param {TokenDocument} tokenDoc Token that moved
+   * @param {Object} position Destination the token is moving to
    */
-  requestSync(tokenDoc) {
+  requestSync(tokenDoc, position) {
     if (!game.users.activeGM) return; // No GM connected; the next sync catches up.
     game.socket.emit(SOCKET_NAME, {
       type: 'sync',
       sceneId: tokenDoc.parent?.id,
-      tokenId: tokenDoc.id
+      tokenId: tokenDoc.id,
+      userId: game.user.id,
+      position
     });
   }
 
@@ -361,8 +397,9 @@ export class RegionAnchorManager {
     if (!('x' in change || 'y' in change || 'elevation' in change)) return;
     if (!this.regionsAnchoredTo(tokenDoc).length) return;
 
-    if (game.user.isGM) this.syncToken(tokenDoc);
-    else this.requestSync(tokenDoc);
+    const position = this.tokenPosition(tokenDoc, change);
+    if (game.user.isGM) this.syncToken(tokenDoc, position);
+    else this.requestSync(tokenDoc, position);
   }
 
   /**
@@ -389,6 +426,12 @@ export class RegionAnchorManager {
     if (data?.type !== 'sync' || !this.isPrimaryGM) return;
     const scene = game.scenes.get(data.sceneId);
     const token = scene?.tokens.get(data.tokenId);
-    if (token) this.syncToken(token);
+    if (!token) return;
+
+    // Take the sender's destination only if they could have moved the token
+    // themselves; otherwise fall back to whatever the GM's document reports.
+    const sender = game.users.get(data.userId);
+    const trusted = sender && token.testUserPermission(sender, 'OWNER');
+    this.syncToken(token, trusted ? data.position : undefined);
   }
 }

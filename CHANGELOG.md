@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.1
+
+- Fixed anchored regions lagging one move behind their token. The token document
+  is not settled when the updateToken hook fires and can still report the
+  pre-move position, so the destination is now taken from the update payload.
+  The first move previously measured a delta of zero and every move after it
+  replayed the previous move's delta.
+- Player moves now send their destination to the GM, whose own copy of the
+  document was equally stale. The GM honours a destination only from a user who
+  already owns the token.
+
 ## 1.0.0
 
 Initial release.

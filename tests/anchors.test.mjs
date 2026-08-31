@@ -183,3 +183,66 @@ test('falls back to scene dimensions, then to 100, for grid size', () => {
   assert.deepEqual(manager.gridSize({ dimensions: { size: 70 } }), { sizeX: 70, sizeY: 70 });
   assert.deepEqual(manager.gridSize(undefined), { sizeX: 100, sizeY: 100 });
 });
+
+// Regression: the token document is not settled when updateToken fires, so it
+// can still report the pre-move position. Reading it made the region trail one
+// move behind — the first move measured zero, and each move after replayed the
+// previous one. The destination must come from the update payload.
+
+test('uses the update payload rather than the stale document position', () => {
+  const manager = new RegionAnchorManager();
+  const staleToken = makeToken({ x: 0, y: 0 });        // document still says (0,0)
+  const change = { x: 300, y: 200 };                    // but the move is to (300,200)
+  const region = makeRegion({
+    shapes: [{ type: 'circle', x: 50, y: 50, radius: 100 }],
+    anchor: { tokenId: 'token1', origin: { x: 50, y: 50 }, elevation: 0 }
+  });
+
+  const position = manager.tokenPosition(staleToken, change);
+  const update = manager.buildSyncUpdate(region, staleToken, position);
+
+  assert.notEqual(update, null, 'the first move must produce an update');
+  assert.equal(update.shapes[0].x, 350, 'region follows to the destination, not the old position');
+  assert.equal(update.shapes[0].y, 250);
+});
+
+test('does not lag across a sequence of moves', () => {
+  const manager = new RegionAnchorManager();
+  let anchor = { tokenId: 'token1', origin: { x: 50, y: 50 }, elevation: 0 };
+  const shapes = [{ type: 'circle', x: 50, y: 50, radius: 100 }];
+  let current = { x: 0, y: 0 };
+
+  // Each move: the document still holds the previous position, the payload
+  // holds the new one. The region must land on the new one every time.
+  for (const destination of [{ x: 100, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 400 }]) {
+    const region = makeRegion({ shapes: structuredClone(shapes), anchor });
+    const staleToken = makeToken(current);
+    const position = manager.tokenPosition(staleToken, destination);
+    const update = manager.buildSyncUpdate(region, staleToken, position);
+
+    // The region centre must equal the token centre it was anchored on top of.
+    assert.equal(update.shapes[0].x, destination.x + 50);
+    assert.equal(update.shapes[0].y, destination.y + 50);
+
+    shapes[0] = update.shapes[0];
+    anchor = update[FLAG_PATH];
+    current = destination;
+  }
+});
+
+test('keeps unchanged axes when the payload is partial', () => {
+  const manager = new RegionAnchorManager();
+  const token = makeToken({ x: 100, y: 250, elevation: 5 });
+  // A purely horizontal move only carries x.
+  assert.deepEqual(manager.tokenPosition(token, { x: 700 }), {
+    x: 700, y: 250, width: 1, height: 1, elevation: 5
+  });
+});
+
+test('falls back to the document when there is no payload', () => {
+  const manager = new RegionAnchorManager();
+  const token = makeToken({ x: 100, y: 250, elevation: 5 });
+  assert.deepEqual(manager.tokenPosition(token), {
+    x: 100, y: 250, width: 1, height: 1, elevation: 5
+  });
+});
