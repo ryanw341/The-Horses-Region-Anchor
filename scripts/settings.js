@@ -4,6 +4,7 @@
 
 export const MODULE_ID = 'the-horses-region-anchor';
 export const FLAG_ANCHOR = 'anchor';
+export const FLAG_TEMPLATES = 'regions';
 export const SOCKET_NAME = `module.${MODULE_ID}`;
 
 /**
@@ -17,6 +18,15 @@ export function registerSettings() {
     config: true,
     type: Boolean,
     default: false
+  });
+
+  game.settings.register(MODULE_ID, 'materializeOnCreate', {
+    name: 'Recreate Regions on New Tokens',
+    hint: 'When a token carrying saved regions is created — by copy/paste, or by dragging an actor onto the scene — recreate those regions around it and anchor them. Turn this off to duplicate tokens without their regions.',
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true
   });
 
   game.settings.register(MODULE_ID, 'resyncOnLoad', {
@@ -63,6 +73,17 @@ export function registerKeybindings(manager) {
     restricted: true,
     onDown: () => {
       manager.handleAnchorKey();
+      return true;
+    }
+  });
+
+  game.keybindings.register(MODULE_ID, 'save-regions-to-actor', {
+    name: "Save Regions to Actor",
+    hint: "Store the selected token's anchored regions on its actor's prototype token, so every token dropped from that actor gets them. With no anchored regions selected, clears what was stored.",
+    editable: [{ key: 'KeyA', modifiers: ['Shift', 'Alt'] }],
+    restricted: true,
+    onDown: () => {
+      manager.handleSaveToActorKey();
       return true;
     }
   });

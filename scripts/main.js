@@ -25,6 +25,29 @@ Hooks.once('init', () => {
     manager.onDeleteToken(tokenDoc);
   });
 
+  // Copy/pasted tokens and tokens dragged from an actor both carry their flags,
+  // so a newly created token already describes the regions it should have.
+  Hooks.on('createToken', tokenDoc => {
+    manager.onCreateToken(tokenDoc);
+  });
+
+  // Keep stored templates in step with edits to the live regions. Region
+  // behaviours are embedded in the region, so their changes route through the
+  // parent document.
+  Hooks.on('updateRegion', (regionDoc, change, options) => {
+    manager.onRegionMutated(regionDoc, options);
+  });
+
+  Hooks.on('deleteRegion', regionDoc => {
+    manager.onRegionMutated(regionDoc);
+  });
+
+  for (const hook of ['createRegionBehavior', 'updateRegionBehavior', 'deleteRegionBehavior']) {
+    Hooks.on(hook, behavior => {
+      if (behavior?.parent) manager.onRegionMutated(behavior.parent);
+    });
+  }
+
   // Selecting a token on one scene and a region on another is never valid, so
   // drop the armed token whenever the viewed scene changes.
   Hooks.on('canvasReady', canvas => {

@@ -17,7 +17,19 @@ The region does **not** move when you anchor it. Whatever offset it has from the
 
 **To release an anchor:** select the region (or the token) and press `Shift+Alt+R`. Selecting a token releases every region anchored to it. The region stays where it is.
 
-Both keybindings are GM-only and can be rebound under *Configure Controls → The Horse's Region Anchor*.
+All keybindings are GM-only and can be rebound under *Configure Controls → The Horse's Region Anchor*.
+
+## Duplicating tokens
+
+Anchoring a region also records it on the token itself, as a snapshot stored relative to the token's centre. Foundry carries token flags through copy/paste and through an actor's prototype token, so that snapshot is all the module needs to rebuild the region elsewhere.
+
+**Copy/paste a token** and its regions are recreated around the copy, anchored to it. The duplicates keep the original's shape, offset, colour, visibility, elevation band and region behaviours.
+
+**To attach regions to an actor**, select a token that has them and press `Shift+Alt+A`. The regions are stored on the actor's prototype token, and every token dragged out of that actor from then on is created with its own copy of them. Pressing the same key with a token that has no anchored regions clears what was stored.
+
+Because the snapshot is stored relative to the token, ordinary movement never invalidates it — only genuine edits to the region do, and those refresh it automatically.
+
+Note that each duplicate is a real, independent region. Dropping twenty tokens from an actor that carries two regions creates forty regions.
 
 ## Player-moved tokens
 
@@ -29,6 +41,7 @@ If no GM is connected, region updates are simply skipped. Nothing breaks and not
 
 | Setting | Scope | Default | Effect |
 | --- | --- | --- | --- |
+| Recreate Regions on New Tokens | World | On | Rebuild a token's saved regions when it is created by copy/paste or dragged from an actor. |
 | Follow Token Elevation | World | Off | Shift a region's elevation band when its token changes elevation. Unbounded ends stay unbounded. |
 | Re-sync Anchors on Scene Load | World | On | Snap every anchored region to its token when a scene loads. |
 | Release Anchors on Token Deletion | World | On | Deleting a token releases its regions and leaves them in place. Turn off to delete the regions too. |

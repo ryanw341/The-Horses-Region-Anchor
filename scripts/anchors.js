@@ -20,13 +20,21 @@
  * connected — still lands in the right place on the next sync.
  */
 
-import { MODULE_ID, FLAG_ANCHOR, SOCKET_NAME } from './settings.js';
+import { MODULE_ID, FLAG_ANCHOR, FLAG_TEMPLATES, SOCKET_NAME } from './settings.js';
+import { buildRegionTemplate, instantiateRegionTemplate } from './templates.js';
 import {
   translateShapes,
   tokenCenter,
   shiftElevation,
   isSignificantDelta
 } from './shapes.js';
+
+/**
+ * Marks a region update as this module following a token, rather than a user
+ * editing the region. Template refreshes ignore these, so ordinary movement
+ * never rewrites a token's stored templates.
+ */
+const SYNC_OPTIONS = { [MODULE_ID]: { sync: true } };
 
 export class RegionAnchorManager {
   constructor() {
@@ -246,6 +254,7 @@ export class RegionAnchorManager {
     }));
 
     await scene.updateEmbeddedDocuments('Region', updates);
+    await this.refreshTemplates(tokenDoc);
     const label = valid.length === 1 ? `"${valid[0].name}"` : `${valid.length} regions`;
     this.notify(`Anchored ${label} to ${tokenDoc.name}.`);
   }
@@ -256,9 +265,14 @@ export class RegionAnchorManager {
    */
   async releaseRegions(regionDocs) {
     const byScene = new Map();
+    // Note the owning tokens before the anchors go, or they cannot be found.
+    const owners = new Map();
     for (const region of regionDocs) {
       const scene = region.parent;
       if (!scene) continue;
+      const tokenId = this.getAnchor(region)?.tokenId;
+      const token = tokenId ? scene.tokens.get(tokenId) : null;
+      if (token) owners.set(token.id, token);
       if (!byScene.has(scene)) byScene.set(scene, []);
       byScene.get(scene).push({
         _id: region.id,
@@ -271,6 +285,7 @@ export class RegionAnchorManager {
       await scene.updateEmbeddedDocuments('Region', updates);
       count += updates.length;
     }
+    for (const token of owners.values()) await this.refreshTemplates(token);
     this.notify(`Released ${count} region ${count === 1 ? 'anchor' : 'anchors'}.`);
   }
 
@@ -333,7 +348,7 @@ export class RegionAnchorManager {
       .filter(Boolean);
     if (!updates.length) return;
 
-    await tokenDoc.parent.updateEmbeddedDocuments('Region', updates);
+    await tokenDoc.parent.updateEmbeddedDocuments('Region', updates, SYNC_OPTIONS);
   }
 
   /**
@@ -377,7 +392,117 @@ export class RegionAnchorManager {
       if (update) updates.push(update);
     }
 
-    if (updates.length) await scene.updateEmbeddedDocuments('Region', updates);
+    if (updates.length) await scene.updateEmbeddedDocuments('Region', updates, SYNC_OPTIONS);
+  }
+
+
+  /* -------------------------------------------- */
+  /*  Templates                                   */
+  /* -------------------------------------------- */
+
+  /**
+   * The region templates stored on a token document.
+   * @param {TokenDocument} tokenDoc Token to inspect
+   * @returns {Object[]} Stored templates, or an empty array
+   */
+  getTemplates(tokenDoc) {
+    return tokenDoc?.getFlag?.(MODULE_ID, FLAG_TEMPLATES) ?? [];
+  }
+
+  /**
+   * Rewrite a token's stored templates from the regions currently anchored to
+   * it. Rebuilding the whole list rather than patching it keeps the stored copy
+   * honest no matter what changed — a resized shape, a new behaviour, a deleted
+   * region.
+   *
+   * @param {TokenDocument} tokenDoc Token whose templates should be refreshed
+   */
+  async refreshTemplates(tokenDoc) {
+    if (!this.isPrimaryGM || !tokenDoc?.parent) return;
+
+    const grid = this.gridSize(tokenDoc.parent);
+    const center = tokenCenter(this.tokenPosition(tokenDoc), grid.sizeX, grid.sizeY);
+    const templates = this.regionsAnchoredTo(tokenDoc)
+      .map(region => buildRegionTemplate(region.toObject(), center));
+
+    // Skip writes that would change nothing. Creating a region with inline
+    // behaviours fires the behaviour hooks, which would otherwise rewrite the
+    // identical template straight back onto the token.
+    const stored = this.getTemplates(tokenDoc);
+    if (JSON.stringify(stored) === JSON.stringify(templates)) return;
+    if (!templates.length && !stored.length) return;
+
+    if (!templates.length) {
+      await tokenDoc.update({ [`flags.${MODULE_ID}.-=${FLAG_TEMPLATES}`]: null });
+      return;
+    }
+    await tokenDoc.update({ [`flags.${MODULE_ID}.${FLAG_TEMPLATES}`]: templates });
+  }
+
+  /**
+   * Recreate a token's stored regions around it and anchor them.
+   *
+   * This is what makes a copy/pasted token — or one dragged out of an actor —
+   * arrive with its regions intact, since Foundry carries token flags through
+   * both of those paths on its own.
+   *
+   * @param {TokenDocument} tokenDoc Newly created token
+   */
+  async materializeTemplates(tokenDoc) {
+    if (!this.isPrimaryGM) return;
+    if (!game.settings.get(MODULE_ID, 'materializeOnCreate')) return;
+
+    const templates = this.getTemplates(tokenDoc);
+    if (!templates.length) return;
+    // A token that somehow already has live regions needs no duplicates.
+    if (this.regionsAnchoredTo(tokenDoc).length) return;
+
+    const scene = tokenDoc.parent;
+    const grid = this.gridSize(scene);
+    const center = tokenCenter(this.tokenPosition(tokenDoc), grid.sizeX, grid.sizeY);
+    const anchor = {
+      tokenId: tokenDoc.id,
+      origin: center,
+      elevation: tokenDoc.elevation ?? 0
+    };
+
+    // The regions are born anchored, so no follow-up update is needed.
+    const createData = templates.map(template => ({
+      ...instantiateRegionTemplate(template, center),
+      flags: { [MODULE_ID]: { [FLAG_ANCHOR]: anchor } }
+    }));
+
+    await scene.createEmbeddedDocuments('Region', createData);
+  }
+
+  /**
+   * Handle the save-to-actor hotkey. Copies the selected token's anchored
+   * regions onto its actor's prototype token so every token dropped from that
+   * actor is created with them.
+   */
+  async handleSaveToActorKey() {
+    if (!game.user.isGM) return this.notify('Only a GM can save regions to an actor.', 'warn');
+
+    const tokens = canvas.tokens?.controlled?.map(t => t.document) ?? [];
+    if (tokens.length !== 1) return this.notify('Select a single token whose regions you want to save.', 'warn');
+
+    const tokenDoc = tokens[0];
+    // Unlinked tokens expose a synthetic actor whose prototype does not persist,
+    // so always write to the actor in the sidebar.
+    const actor = tokenDoc.baseActor ?? game.actors.get(tokenDoc.actorId);
+    if (!actor) return this.notify('That token has no actor to save to.', 'warn');
+
+    await this.refreshTemplates(tokenDoc);
+    const templates = this.getTemplates(tokenDoc);
+
+    if (!templates.length) {
+      await actor.update({ [`prototypeToken.flags.${MODULE_ID}.-=${FLAG_TEMPLATES}`]: null });
+      return this.notify(`Cleared saved regions from ${actor.name}.`);
+    }
+
+    await actor.update({ [`prototypeToken.flags.${MODULE_ID}.${FLAG_TEMPLATES}`]: templates });
+    const count = templates.length;
+    this.notify(`Saved ${count} ${count === 1 ? 'region' : 'regions'} to ${actor.name}. New tokens will be created with them.`);
   }
 
   /* -------------------------------------------- */
@@ -416,6 +541,37 @@ export class RegionAnchorManager {
 
     if (game.settings.get(MODULE_ID, 'releaseOnTokenDelete')) await this.releaseRegions(regions);
     else await tokenDoc.parent.deleteEmbeddedDocuments('Region', regions.map(r => r.id));
+  }
+
+  /**
+   * Recreate stored regions around a newly created token. Covers copy/paste and
+   * dragging an actor onto the scene alike, since both carry token flags.
+   * @param {TokenDocument} tokenDoc Newly created token
+   */
+  onCreateToken(tokenDoc) {
+    this.materializeTemplates(tokenDoc);
+  }
+
+  /**
+   * Keep a token's stored templates in step with edits to its anchored regions.
+   *
+   * Updates this module makes while following a token are skipped: they change
+   * a region's absolute position but not its position relative to the token, so
+   * the template is already correct and rewriting it on every step would mean a
+   * token flag write per move.
+   *
+   * @param {RegionDocument} regionDoc Region that changed
+   * @param {Object} [options] Update options
+   */
+  onRegionMutated(regionDoc, options = {}) {
+    if (options?.[MODULE_ID]?.sync) return;
+    if (!this.isPrimaryGM) return;
+
+    const anchor = this.getAnchor(regionDoc);
+    if (!anchor) return;
+
+    const token = regionDoc.parent?.tokens?.get(anchor.tokenId);
+    if (token) this.refreshTemplates(token);
   }
 
   /**

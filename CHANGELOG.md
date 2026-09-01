@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0
+
+- Copy/pasting a token now duplicates its anchored regions, anchored to the copy.
+- Regions can be saved to an actor with `Shift+Alt+A`, so every token dropped
+  from that actor is created with them. Pressing it with no anchored regions
+  clears what was saved.
+- Region colour, GM-only visibility, elevation band and behaviours all travel
+  with a duplicated region.
+- New setting, Recreate Regions on New Tokens, to turn duplication off.
+
 ## 1.0.1
 
 - Fixed anchored regions lagging one move behind their token. The token document
