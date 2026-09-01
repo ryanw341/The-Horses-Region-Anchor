@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.1
+
+- Fixed duplicated regions losing their opacity, and any other field the
+  template did not name. Templates now copy the whole region and transform only
+  the fields that need it, so unrecognised fields survive duplication.
+- Flags belonging to other modules now survive duplication too, while this
+  module's own anchor flag is correctly left behind.
+- Deleting an anchored token now deletes its regions by default. The setting
+  that governs this is now "Delete Regions With Their Token"; turn it off to
+  leave the regions on the scene, unanchored.
+
 ## 1.1.0
 
 - Copy/pasting a token now duplicates its anchored regions, anchored to the copy.

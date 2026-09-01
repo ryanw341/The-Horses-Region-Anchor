@@ -125,3 +125,44 @@ test('survives repeated duplication without drifting', () => {
     template = buildRegionTemplate(rebuilt, center);
   }
 });
+
+// Regression: the template used to list the fields it copied, which silently
+// dropped every field not on the list. Region opacity was one of them — a
+// duplicated region came out at the schema default instead of the original's
+// value. Templates now copy the region wholesale and transform only what needs
+// it, so fields this module has never heard of survive as well.
+
+test('carries region opacity onto the duplicate', () => {
+  const region = sampleRegion({ alpha: 0.15 });
+  const rebuilt = instantiateRegionTemplate(buildRegionTemplate(region, CENTER), CENTER);
+  assert.equal(rebuilt.alpha, 0.15);
+});
+
+test('carries fields this module does not know about', () => {
+  const region = sampleRegion({ someFutureCoreField: 'keep me', locked: true });
+  const rebuilt = instantiateRegionTemplate(buildRegionTemplate(region, CENTER), CENTER);
+
+  assert.equal(rebuilt.someFutureCoreField, 'keep me');
+  assert.equal(rebuilt.locked, true);
+});
+
+test('preserves flags belonging to other modules', () => {
+  const region = sampleRegion({ flags: { 'some-other-module': { setting: 42 } } });
+  const rebuilt = instantiateRegionTemplate(buildRegionTemplate(region, CENTER), CENTER);
+  assert.deepEqual(rebuilt.flags['some-other-module'], { setting: 42 });
+});
+
+test('never carries its own anchor flag into a template', () => {
+  // The captured region points at the token it was copied from. Letting that
+  // travel would anchor the duplicate to the original token.
+  const region = sampleRegion({
+    flags: {
+      'the-horses-region-anchor': { anchor: { tokenId: 'originalToken', origin: { x: 0, y: 0 } } },
+      'some-other-module': { setting: 1 }
+    }
+  });
+  const template = buildRegionTemplate(region, CENTER);
+
+  assert.equal(template.flags['the-horses-region-anchor'], undefined);
+  assert.deepEqual(template.flags['some-other-module'], { setting: 1 });
+});

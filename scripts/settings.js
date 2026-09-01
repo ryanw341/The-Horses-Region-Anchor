@@ -38,9 +38,9 @@ export function registerSettings() {
     default: true
   });
 
-  game.settings.register(MODULE_ID, 'releaseOnTokenDelete', {
-    name: 'Release Anchors on Token Deletion',
-    hint: 'When an anchored token is deleted, clear the anchor and leave the region in place. Disable this to delete the anchored regions along with the token.',
+  game.settings.register(MODULE_ID, 'deleteWithToken', {
+    name: 'Delete Regions With Their Token',
+    hint: 'When an anchored token is deleted, delete the regions anchored to it. Turn this off to leave them on the scene instead, no longer anchored to anything.',
     scope: 'world',
     config: true,
     type: Boolean,

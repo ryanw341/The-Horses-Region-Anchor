@@ -44,7 +44,7 @@ If no GM is connected, region updates are simply skipped. Nothing breaks and not
 | Recreate Regions on New Tokens | World | On | Rebuild a token's saved regions when it is created by copy/paste or dragged from an actor. |
 | Follow Token Elevation | World | Off | Shift a region's elevation band when its token changes elevation. Unbounded ends stay unbounded. |
 | Re-sync Anchors on Scene Load | World | On | Snap every anchored region to its token when a scene loads. |
-| Release Anchors on Token Deletion | World | On | Deleting a token releases its regions and leaves them in place. Turn off to delete the regions too. |
+| Delete Regions With Their Token | World | On | Deleting a token deletes the regions anchored to it. Turn off to leave them on the scene, unanchored. |
 | Show Anchor Notifications | Client | On | Show notifications when anchoring, releasing, or arming a token. |
 
 ## Known limitations

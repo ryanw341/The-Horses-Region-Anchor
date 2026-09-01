@@ -15,10 +15,17 @@
  * itself, so ordinary movement never invalidates a template. Only genuine edits
  * to the region do.
  *
+ * Both functions copy the region wholesale and transform only the few fields
+ * that need it. An earlier version listed the fields to copy instead, which
+ * quietly dropped everything not on the list — region opacity among them — and
+ * would have dropped any field a later core version added. Copying everything
+ * and naming the exceptions is the safer direction.
+ *
  * Like shapes.js, this file is free of Foundry API calls so it can be tested
  * directly. Pass it plain data from `regionDoc.toObject()`.
  */
 
+import { MODULE_ID } from './settings.js';
 import { translateShapes } from './shapes.js';
 
 /**
@@ -33,6 +40,33 @@ function withoutId(data) {
 }
 
 /**
+ * Drop this module's own flags while preserving every other module's.
+ *
+ * A captured region carries an anchor flag pointing at the token it was copied
+ * from, which must not travel to the duplicate. Other modules may have stored
+ * their own configuration on the region, and that should survive.
+ *
+ * @param {Object} flags A document's flags
+ * @returns {Object} The flags without this module's entry
+ */
+function withoutOwnFlags(flags) {
+  const { [MODULE_ID]: _ours, ...rest } = flags ?? {};
+  return rest;
+}
+
+/**
+ * Normalise an elevation band, preserving the nulls that mean "unbounded".
+ * @param {Object} [elevation] Region elevation band
+ * @returns {{bottom: ?number, top: ?number}} Normalised band
+ */
+function normalizeElevation(elevation) {
+  return {
+    bottom: elevation?.bottom ?? null,
+    top: elevation?.top ?? null
+  };
+}
+
+/**
  * Capture an anchored region as a template positioned relative to its token.
  *
  * @param {Object} regionData Plain region data from regionDoc.toObject()
@@ -40,17 +74,16 @@ function withoutId(data) {
  * @returns {Object} A template describing the region relative to the token
  */
 export function buildRegionTemplate(regionData, center) {
+  const { _id, shapes, behaviors, flags, elevation, ...rest } = regionData ?? {};
   return {
-    name: regionData.name,
-    color: regionData.color,
-    visibility: regionData.visibility,
-    elevation: {
-      bottom: regionData.elevation?.bottom ?? null,
-      top: regionData.elevation?.top ?? null
-    },
-    shapes: translateShapes(regionData.shapes, -center.x, -center.y),
+    // Everything the region carries — colour, opacity, visibility, locked
+    // state, and whatever else the core schema holds — comes along untouched.
+    ...rest,
+    elevation: normalizeElevation(elevation),
+    shapes: translateShapes(shapes, -center.x, -center.y),
     // Behaviours are what make a region do anything, so they travel with it.
-    behaviors: (regionData.behaviors ?? []).map(withoutId)
+    behaviors: (behaviors ?? []).map(withoutId),
+    flags: withoutOwnFlags(flags)
   };
 }
 
@@ -62,15 +95,12 @@ export function buildRegionTemplate(regionData, center) {
  * @returns {Object} Region data ready for createEmbeddedDocuments
  */
 export function instantiateRegionTemplate(template, center) {
+  const { _id, shapes, behaviors, flags, elevation, ...rest } = template ?? {};
   return {
-    name: template.name,
-    color: template.color,
-    visibility: template.visibility,
-    elevation: {
-      bottom: template.elevation?.bottom ?? null,
-      top: template.elevation?.top ?? null
-    },
-    shapes: translateShapes(template.shapes, center.x, center.y),
-    behaviors: (template.behaviors ?? []).map(withoutId)
+    ...rest,
+    elevation: normalizeElevation(elevation),
+    shapes: translateShapes(shapes, center.x, center.y),
+    behaviors: (behaviors ?? []).map(withoutId),
+    flags: withoutOwnFlags(flags)
   };
 }

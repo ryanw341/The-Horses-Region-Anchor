@@ -2,7 +2,7 @@
   "id": "the-horses-region-anchor",
   "title": "The Horse's Region Anchor",
   "description": "Anchor a Scene Region to a Token so the region travels with it. Select a token, press the hotkey, select a region, press it again — the two are linked. Anchored regions follow their token across the scene, including when players move their own tokens. Copy/paste a token and its regions come with it, and regions can be saved to an actor so every token dropped from it arrives with them.",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "authors": [
     {
       "name": "The Horse"
@@ -26,5 +26,5 @@
   "socket": true,
   "url": "https://github.com/ryanw341/The-Horses-Region-Anchor",
   "manifest": "https://raw.githubusercontent.com/ryanw341/The-Horses-Region-Anchor/main/module.json",
-  "download": "https://github.com/ryanw341/The-Horses-Region-Anchor/releases/download/v1.1.0/module.zip"
+  "download": "https://github.com/ryanw341/The-Horses-Region-Anchor/releases/download/v1.1.1/module.zip"
 }

@@ -419,6 +419,9 @@ export class RegionAnchorManager {
    */
   async refreshTemplates(tokenDoc) {
     if (!this.isPrimaryGM || !tokenDoc?.parent) return;
+    // A token being deleted is already out of its collection; there is nothing
+    // left to write templates to, and updating it would throw.
+    if (!tokenDoc.parent.tokens?.get(tokenDoc.id)) return;
 
     const grid = this.gridSize(tokenDoc.parent);
     const center = tokenCenter(this.tokenPosition(tokenDoc), grid.sizeX, grid.sizeY);
@@ -466,11 +469,16 @@ export class RegionAnchorManager {
       elevation: tokenDoc.elevation ?? 0
     };
 
-    // The regions are born anchored, so no follow-up update is needed.
-    const createData = templates.map(template => ({
-      ...instantiateRegionTemplate(template, center),
-      flags: { [MODULE_ID]: { [FLAG_ANCHOR]: anchor } }
-    }));
+    // The regions are born anchored, so no follow-up update is needed. The
+    // anchor merges into the template's flags rather than replacing them, so
+    // any other module's region configuration survives duplication too.
+    const createData = templates.map(template => {
+      const data = instantiateRegionTemplate(template, center);
+      return {
+        ...data,
+        flags: { ...data.flags, [MODULE_ID]: { [FLAG_ANCHOR]: anchor } }
+      };
+    });
 
     await scene.createEmbeddedDocuments('Region', createData);
   }
@@ -528,8 +536,8 @@ export class RegionAnchorManager {
   }
 
   /**
-   * Clean up anchors when their token is deleted — either releasing the region
-   * or deleting it alongside the token, per the world setting.
+   * Clean up when an anchored token is deleted — either deleting its regions
+   * alongside it, or leaving them behind unanchored, per the world setting.
    * @param {TokenDocument} tokenDoc Token being deleted
    */
   async onDeleteToken(tokenDoc) {
@@ -539,8 +547,11 @@ export class RegionAnchorManager {
     const regions = this.regionsAnchoredTo(tokenDoc);
     if (!regions.length) return;
 
-    if (game.settings.get(MODULE_ID, 'releaseOnTokenDelete')) await this.releaseRegions(regions);
-    else await tokenDoc.parent.deleteEmbeddedDocuments('Region', regions.map(r => r.id));
+    if (game.settings.get(MODULE_ID, 'deleteWithToken')) {
+      await tokenDoc.parent.deleteEmbeddedDocuments('Region', regions.map(r => r.id));
+    } else {
+      await this.releaseRegions(regions);
+    }
   }
 
   /**
