@@ -1,5 +1,5 @@
 /*
- * Pure geometry helpers for The Horse's Region Anchor.
+ * Pure geometry helpers for The Horses Region Controls.
  *
  * Nothing in this file touches the Foundry API, so it can be exercised
  * directly by the node test suite in tests/. Everything here works on plain

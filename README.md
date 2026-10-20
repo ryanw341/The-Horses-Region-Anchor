@@ -1,10 +1,24 @@
-# The Horse's Region Anchor
+# The Horses Region Controls
 
-Anchor a Scene Region to a Token so the region travels with it.
+Select and reorder overlapping Scene Regions, and anchor regions to tokens so they travel together.
 
-Foundry's Scene Regions are powerful but stationary — they sit where you draw them. This module links a region to a token so that wherever the token goes, the region follows: a poison cloud that drifts with the creature exhaling it, a paladin's aura, a moving pressure plate, a searchlight cone on a patrolling guard.
+Previously called **The Horse's Region Anchor**. The module ID and install URL are unchanged, so existing installations update normally and keep their anchors, settings, and keybindings.
 
-## Usage
+## Overlapping regions
+
+As a GM, open the **Regions** layer and choose the **Select** tool, then right-click where regions overlap. The menu lists the visible regions at that point, from front to back.
+
+- **Click a region's name** to select it, including regions covered by others. Its position and shape stay unchanged.
+- **Up/down arrows** move a region above or below the next overlapping region. The new stacking order is saved on the scene and restored when it loads.
+- **The gear button** opens the region's configuration. Locked regions appear in the list, but their selection and arrow buttons stay disabled until unlocked.
+
+Right-dragging still pans the canvas. The menu is only available to GMs using the Regions layer's Select tool.
+
+These controls change display and selection order. They do not change elevation bounds, behavior priority, shapes, or anchors. Stacking is specific to the scene: the module's private stacking flags are not carried into anchor templates or regions recreated from copied tokens.
+
+## Anchoring regions
+
+Link a region to a token so that wherever the token goes, the region follows: a poison cloud that drifts with a creature, a paladin's aura, a moving pressure plate, or a searchlight cone on a patrolling guard.
 
 **To anchor a region:**
 
@@ -17,13 +31,13 @@ The region does **not** move when you anchor it. Whatever offset it has from the
 
 **To release an anchor:** select the region (or the token) and press `Shift+Alt+R`. Selecting a token releases every region anchored to it. The region stays where it is.
 
-All keybindings are GM-only and can be rebound under *Configure Controls → The Horse's Region Anchor*.
+All keybindings are GM-only and can be rebound under *Configure Controls > The Horses Region Controls*.
 
 ## Duplicating tokens
 
 Anchoring a region also records it on the token itself, as a snapshot stored relative to the token's centre. Foundry carries token flags through copy/paste and through an actor's prototype token, so that snapshot is all the module needs to rebuild the region elsewhere.
 
-**Copy/paste a token** and its regions are recreated around the copy, anchored to it. The duplicates keep the original's shape, offset, colour, visibility, elevation band and region behaviours.
+**Copy/paste a token** and its regions are recreated around the copy, anchored to it. The duplicates keep the original's shape, offset, colour, opacity, visibility, elevation band and region behaviours. Scene-specific stacking order is left behind.
 
 **To attach regions to an actor**, select a token that has them and press `Shift+Alt+A`. The regions are stored on the actor's prototype token, and every token dragged out of that actor from then on is created with its own copy of them. Pressing the same key with a token that has no anchored regions clears what was stored.
 
@@ -53,7 +67,7 @@ If no GM is connected, region updates are simply skipped. Nothing breaks and not
 
 **The region snaps; the token glides.** A token update commits immediately and the on-screen animation plays afterwards, so the region arrives at the destination slightly ahead of the token sprite. Over short moves this is barely visible.
 
-**Regions are not visual effects.** A region's appearance is limited to what Foundry offers natively — a border colour and a visibility mode (`Layer`, `Gamemaster`, `Always`). There is no fill-opacity control, so if you want a tinted aura with an opacity slider, a region is the wrong tool.
+**Region appearance uses Foundry's native controls.** These include colour, visibility, and, in v14, opacity. The module preserves those settings when duplicating regions; it does not add animated visual effects.
 
 ## Compatibility
 
@@ -69,7 +83,7 @@ https://raw.githubusercontent.com/ryanw341/The-Horses-Region-Anchor/main/module.
 
 ## Development
 
-The geometry and sync logic are pure functions with no Foundry dependencies, covered by a node test suite:
+Geometry, anchor synchronization, template copying, stacking order, and overlap picking are covered by a Node test suite using lightweight Foundry stubs:
 
 ```bash
 npm test

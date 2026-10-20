@@ -1,5 +1,5 @@
 /*
- * Core anchoring logic for The Horse's Region Anchor.
+ * Core anchoring logic for The Horses Region Controls.
  *
  * An anchor is a flag stored on the RegionDocument:
  *

@@ -1,5 +1,5 @@
 /*
- * Settings and keybinding registration for The Horse's Region Anchor.
+ * Settings and keybinding registration for The Horses Region Controls.
  */
 
 export const MODULE_ID = 'the-horses-region-anchor';

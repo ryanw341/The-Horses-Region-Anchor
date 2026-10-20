@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.0
+
+- Renamed the displayed module to **The Horses Region Controls**. The module ID,
+  repository, and install URL are unchanged, preserving existing installations,
+  saved anchors, settings, and keybindings.
+- Added a GM right-click menu on the Regions layer's Select tool. It lists every
+  visible region under the pointer, from front to back. Select a covered region
+  by name without moving it, or open its configuration with the gear button.
+- Added up/down buttons to move a region above or below the next overlapping
+  region. Stacking order is saved on the scene and restored when it loads.
+- Locked regions remain listed and configurable, with selection and ordering
+  disabled until unlocked. Right-dragging still pans the canvas.
+- Stacking changes leave region shapes, elevation bounds, anchors, and behavior
+  priority untouched. Scene-specific stacking flags are not copied into portable
+  anchor templates or recreated regions.
+- Added regression tests for region ordering, overlap picking, and safe updates.
+
 ## 1.1.1
 
 - Fixed duplicated regions losing their opacity, and any other field the

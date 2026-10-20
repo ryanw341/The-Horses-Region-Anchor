@@ -1,4 +1,4 @@
 {
-  "MODULE_NAME": "The Horse's Region Anchor",
-  "MODULE_DESCRIPTION": "Anchor Scene Regions to Tokens so they travel together."
+  "MODULE_NAME": "The Horses Region Controls",
+  "MODULE_DESCRIPTION": "Select and reorder overlapping Scene Regions, and anchor regions to tokens so they travel together."
 }

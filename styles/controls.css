@@ -1,0 +1,36 @@
+.horses-region-controls {
+  position: fixed;
+  z-index: 100;
+  width: min(390px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid #a88a52;
+  border-radius: 6px;
+  background: #202026;
+  color: #f0ece4;
+  box-shadow: 0 6px 24px #0009;
+  font: 14px/1.4 var(--font-primary, sans-serif);
+}
+.horses-region-controls header,
+.horses-region-controls .region-stack-row { display: flex; gap: 6px; align-items: center; }
+.horses-region-controls header strong { flex: 1; }
+.horses-region-controls p { margin: 8px 0; font-size: 12px; color: #c2bfb7; }
+.horses-region-controls .region-stack-list { display: grid; gap: 6px; }
+.horses-region-controls button {
+  flex: 0 0 30px;
+  width: 30px;
+  min-height: 30px;
+  margin: 0;
+  padding: 3px 6px;
+  border: 1px solid #66616b;
+  border-radius: 4px;
+  background: #33313a;
+  color: #f0ece4;
+  cursor: pointer;
+}
+.horses-region-controls button:hover,
+.horses-region-controls button:focus-visible { background: #4e465a; outline: 2px solid #c5a86b; }
+.horses-region-controls button:disabled { opacity: .35; cursor: default; outline: none; }
+.horses-region-controls .region-stack-name { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+.horses-region-controls .region-stack-name[aria-pressed="true"] { border-color: #c5a86b; background: #4e4531; }

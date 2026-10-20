@@ -1,20 +1,24 @@
 /*
- * The Horse's Region Anchor — entry point.
+ * The Horses Region Controls - entry point.
  *
- * Wires the manager into Foundry's lifecycle hooks. All behaviour lives in
- * anchors.js; this file only registers settings, keybindings and listeners.
+ * Wires anchoring and region controls into Foundry's lifecycle hooks.
+ * This file registers settings, keybindings and listeners.
  */
 
 import { MODULE_ID, SOCKET_NAME, registerSettings, registerKeybindings } from './settings.js';
 import { RegionAnchorManager } from './anchors.js';
+import { RegionControls } from './controls.js';
 
 Hooks.once('init', () => {
-  console.log("The Horse's Region Anchor | Initializing");
+  console.log('The Horses Region Controls | Initializing');
 
   registerSettings();
 
   const manager = new RegionAnchorManager();
   game.regionAnchor = manager;
+  const controls = new RegionControls();
+  game.regionControls = controls;
+  controls.registerHooks();
   registerKeybindings(manager);
 
   Hooks.on('updateToken', (tokenDoc, change, options, userId) => {
@@ -62,5 +66,5 @@ Hooks.once('ready', () => {
   // Players cannot write to regions, so their moves are relayed to the GM.
   game.socket.on(SOCKET_NAME, data => manager.onSocket(data));
 
-  console.log("The Horse's Region Anchor | Ready");
+  console.log('The Horses Region Controls | Ready');
 });

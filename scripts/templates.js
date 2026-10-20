@@ -1,5 +1,5 @@
 /*
- * Region templates for The Horse's Region Anchor.
+ * Region templates for The Horses Region Controls.
  *
  * A template is a snapshot of an anchored region stored on the *token*
  * document, with every shape recorded relative to the token's centre rather
