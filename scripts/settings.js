@@ -29,6 +29,24 @@ export function registerSettings() {
     default: true
   });
 
+  game.settings.register(MODULE_ID, 'legacyTemplateGridSize', {
+    name: 'Legacy Template Source Grid Size',
+    hint: 'Source grid size in pixels for old saved regions that have no geometry version. Leave blank to preserve their original pixel sizes. Set this only when you know the grid size they were saved on. Newly saved regions do not use this assumption.',
+    scope: 'world',
+    config: true,
+    type: new foundry.data.fields.NumberField({ nullable: true, initial: null, positive: true }),
+    default: null
+  });
+
+  game.settings.register(MODULE_ID, 'legacyTemplateGridDistance', {
+    name: 'Legacy Template Source Grid Distance',
+    hint: 'Distance units per source grid square for legacy templates, usually 5 feet. Used only when a legacy source grid size is set or when migrating old templates.',
+    scope: 'world',
+    config: true,
+    type: new foundry.data.fields.NumberField({ nullable: false, initial: 5, positive: true }),
+    default: 5
+  });
+
   game.settings.register(MODULE_ID, 'resyncOnLoad', {
     name: 'Re-sync Anchors on Scene Load',
     hint: 'When a scene is loaded, snap every anchored region to its token. This repairs drift from moves made while no GM was connected.',

@@ -8,6 +8,8 @@
 import { MODULE_ID, SOCKET_NAME, registerSettings, registerKeybindings } from './settings.js';
 import { RegionAnchorManager } from './anchors.js';
 import { RegionControls } from './controls.js';
+import { migrateTemplates } from './migration.js';
+import { scaleShapes } from './template-geometry.js';
 
 Hooks.once('init', () => {
   console.log('The Horses Region Controls | Initializing');
@@ -62,6 +64,9 @@ Hooks.once('init', () => {
 
 Hooks.once('ready', () => {
   const manager = game.regionAnchor;
+
+  const module = game.modules.get(MODULE_ID);
+  module.api = { ...module.api, migrateTemplates, scaleShapes };
 
   // Players cannot write to regions, so their moves are relayed to the GM.
   game.socket.on(SOCKET_NAME, data => manager.onSocket(data));

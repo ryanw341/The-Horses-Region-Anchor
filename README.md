@@ -45,6 +45,78 @@ Because the snapshot is stored relative to the token, ordinary movement never in
 
 Note that each duplicate is a real, independent region. Dropping twenty tokens from an actor that carries two regions creates forty regions.
 
+### Templates across different scene grids
+
+Newly saved templates store geometry in **scene distance units**, marked with
+`flags["the-horses-region-anchor"].geometry = { version: 2, units: "distance" }`.
+The source conversion is `pixels / (grid.size / grid.distance)`. Token-relative
+offsets and shape dimensions both use that conversion; destination geometry is
+converted back to pixels and rounded after placement. Circles, ellipses,
+rectangles, and polygons are supported. Rotations, holes, behaviors, and elevation
+bounds are not scaled. Elevation is already in scene distance units.
+
+For a **120 ft radius** with 5 ft grid squares:
+
+| Source grid | Stored radius | Destination grid | Created radius |
+| --- | --- | --- | --- |
+| 140 px | 120 ft | 140 px | 3360 px |
+| 140 px | 120 ft | 60 px | 1440 px |
+| 140 px | 120 ft | 31 px | 744 px |
+| 31 px | 120 ft | 140 px | 3360 px |
+
+Here 24 is the radius in **grid squares**, not feet. Different destination grid
+distances are also handled. Distance labels are not converted between systems
+such as feet and meters: use the same unit convention across scenes.
+
+A source grid without a valid size/distance ratio stores explicit v2 `"px"`
+geometry instead. Distance templates require a valid destination ratio. Unknown
+shape types or geometry versions are rejected rather than silently resized.
+Foundry v14 also has additional shape types beyond the four supported by this
+module's existing anchor movement.
+
+### Existing saved regions and migration
+
+Unversioned templates contain pixels with no recorded source grid. By default,
+they keep the exact prior placement behavior. The module does not guess their
+source grid or automatically rewrite them on startup.
+
+For old templates captured on a **140 px / 5 ft** grid, set **Legacy Template Source
+Grid Size** to **140** and leave **Legacy Template Source Grid Distance** at **5**.
+This rescales legacy templates as new tokens are created without changing their
+stored data. Leave the size blank to disable this assumption. These settings do
+not affect v2 templates.
+
+To permanently convert all world actors' old prototype-token templates, run this
+as a GM after updating and reloading:
+
+```js
+const result = await game.modules.get("the-horses-region-anchor").api.migrateTemplates({
+  assumeGridSize: 140,
+  assumeGridDistance: 5
+});
+console.log(result);
+```
+
+Omitting the arguments uses the legacy source-grid settings. The default distance
+assumption is 5; a positive source size is required. Use the command only when that
+assumption is appropriate for the old templates being converted. For templates
+saved from mixed source grids, re-save each from its known source scene instead.
+
+The helper logs each actor's before/after geometry and returns counts and errors.
+V2 and future-version templates are skipped, so running it twice does not rescale
+them again. An actor whose conversion fails is reported and left unchanged while
+other actors continue. Compendia, existing scene tokens, and live regions are not
+modified. Existing wrongly sized live regions must be replaced or corrected
+separately; actor migration affects future drops.
+
+Old polygons with an explicit rotation origin require re-saving from their source
+scene: older templates retained an absolute pivot without recording the source
+token center, so that pivot cannot be safely reconstructed. New v2 polygons store
+their pivots relative to the token along with their points.
+
+The API also exposes `scaleShapes(shapes, factor)`, which returns scaled copies of
+the supported shapes without modifying the input or rounding distance values.
+
 ## Player-moved tokens
 
 Only GMs are permitted to modify Region documents in Foundry, so when a player drags their own token the module relays a request to the active GM, who performs the update. This is transparent in play — the player needs no permissions and does nothing special.
@@ -56,6 +128,8 @@ If no GM is connected, region updates are simply skipped. Nothing breaks and not
 | Setting | Scope | Default | Effect |
 | --- | --- | --- | --- |
 | Recreate Regions on New Tokens | World | On | Rebuild a token's saved regions when it is created by copy/paste or dragged from an actor. |
+| Legacy Template Source Grid Size | World | Blank (`null`) | Optional original pixel grid size for unversioned templates. Blank preserves their old pixel sizing. |
+| Legacy Template Source Grid Distance | World | 5 | Original distance units per grid square when interpreting or migrating legacy templates. |
 | Follow Token Elevation | World | Off | Shift a region's elevation band when its token changes elevation. Unbounded ends stay unbounded. |
 | Re-sync Anchors on Scene Load | World | On | Snap every anchored region to its token when a scene loads. |
 | Delete Regions With Their Token | World | On | Deleting a token deletes the regions anchored to it. Turn off to leave them on the scene, unanchored. |
@@ -83,7 +157,7 @@ https://raw.githubusercontent.com/ryanw341/The-Horses-Region-Anchor/main/module.
 
 ## Development
 
-Geometry, anchor synchronization, template copying, stacking order, and overlap picking are covered by a Node test suite using lightweight Foundry stubs:
+Geometry, anchor synchronization, template copying and scaling, migration, stacking order, and overlap picking are covered by a Node test suite using lightweight Foundry stubs:
 
 ```bash
 npm test

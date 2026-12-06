@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.1
+
+- Save template shape coordinates and dimensions in scene distance units, marked
+  with geometry version 2. Restore pixel geometry using the destination scene's
+  grid size and distance, with integer rounding only after placement.
+- Preserve the real-world size and token-relative offset of circles, ellipses,
+  rectangles, and polygons across scenes. Preserve rotation, holes, appearance,
+  behaviors, and elevation bounds, including v14's topInclusive field.
+- Preserve unversioned templates' exact prior materialization behavior by default.
+  Add optional legacy source-grid settings for templates with a known source scale.
+- Expose scaleShapes and a GM-only migrateTemplates helper on the module API.
+  Migration logs per-actor before/after results, skips v2/future templates, and
+  can safely be run again. It updates world actor prototypes only.
+- Save actor templates from live geometry even when a secondary GM uses the
+  save-to-actor keybinding. Live movement, synchronization, socket handling,
+  translateShapes, and isSignificantDelta are unchanged.
+
 ## 1.2.0
 
 - Renamed the displayed module to **The Horses Region Controls**. The module ID,

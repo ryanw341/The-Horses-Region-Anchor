@@ -163,6 +163,6 @@ test('never carries its own anchor flag into a template', () => {
   });
   const template = buildRegionTemplate(region, CENTER);
 
-  assert.equal(template.flags['the-horses-region-anchor'], undefined);
+  assert.deepEqual(template.flags['the-horses-region-anchor'], { geometry: { version: 2, units: 'px' } });
   assert.deepEqual(template.flags['some-other-module'], { setting: 1 });
 });

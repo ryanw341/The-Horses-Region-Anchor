@@ -409,6 +409,14 @@ export class RegionAnchorManager {
     return tokenDoc?.getFlag?.(MODULE_ID, FLAG_TEMPLATES) ?? [];
   }
 
+  /** Capture live regions using their scene's pixel-to-distance conversion. */
+  buildTemplates(tokenDoc) {
+    const grid = this.gridSize(tokenDoc.parent);
+    const center = tokenCenter(this.tokenPosition(tokenDoc), grid.sizeX, grid.sizeY);
+    return this.regionsAnchoredTo(tokenDoc)
+      .map(region => buildRegionTemplate(region.toObject(), center, region.parent.grid));
+  }
+
   /**
    * Rewrite a token's stored templates from the regions currently anchored to
    * it. Rebuilding the whole list rather than patching it keeps the stored copy
@@ -423,10 +431,7 @@ export class RegionAnchorManager {
     // left to write templates to, and updating it would throw.
     if (!tokenDoc.parent.tokens?.get(tokenDoc.id)) return;
 
-    const grid = this.gridSize(tokenDoc.parent);
-    const center = tokenCenter(this.tokenPosition(tokenDoc), grid.sizeX, grid.sizeY);
-    const templates = this.regionsAnchoredTo(tokenDoc)
-      .map(region => buildRegionTemplate(region.toObject(), center));
+    const templates = this.buildTemplates(tokenDoc);
 
     // Skip writes that would change nothing. Creating a region with inline
     // behaviours fires the behaviour hooks, which would otherwise rewrite the
@@ -473,7 +478,10 @@ export class RegionAnchorManager {
     // anchor merges into the template's flags rather than replacing them, so
     // any other module's region configuration survives duplication too.
     const createData = templates.map(template => {
-      const data = instantiateRegionTemplate(template, center);
+      const data = instantiateRegionTemplate(template, center, scene.grid, {
+        legacyTemplateGridSize: game.settings.get(MODULE_ID, 'legacyTemplateGridSize'),
+        legacyTemplateGridDistance: game.settings.get(MODULE_ID, 'legacyTemplateGridDistance')
+      });
       return {
         ...data,
         flags: { ...data.flags, [MODULE_ID]: { [FLAG_ANCHOR]: anchor } }
@@ -501,7 +509,9 @@ export class RegionAnchorManager {
     if (!actor) return this.notify('That token has no actor to save to.', 'warn');
 
     await this.refreshTemplates(tokenDoc);
-    const templates = this.getTemplates(tokenDoc);
+    // Read live geometry even for a secondary GM, who does not refresh token
+    // flags. Saving to the actor must never copy stale pixel-only templates.
+    const templates = this.buildTemplates(tokenDoc);
 
     if (!templates.length) {
       await actor.update({ [`prototypeToken.flags.${MODULE_ID}.-=${FLAG_TEMPLATES}`]: null });

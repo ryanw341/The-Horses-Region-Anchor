@@ -2,7 +2,7 @@
   "id": "the-horses-region-anchor",
   "title": "The Horses Region Controls",
   "description": "Select covered Scene Regions and change their stacking order from a GM right-click menu. Anchor regions to tokens so they travel together, preserve their relative position, and follow player-controlled token movement. Copy/paste tokens with their regions, or save regions to an actor's prototype token.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "authors": [
     {
       "name": "The Horse"
@@ -29,5 +29,5 @@
   "socket": true,
   "url": "https://github.com/ryanw341/The-Horses-Region-Anchor",
   "manifest": "https://raw.githubusercontent.com/ryanw341/The-Horses-Region-Anchor/main/module.json",
-  "download": "https://github.com/ryanw341/The-Horses-Region-Anchor/releases/download/v1.2.0/module.zip"
+  "download": "https://github.com/ryanw341/The-Horses-Region-Anchor/releases/download/v1.2.1/module.zip"
 }
